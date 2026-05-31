@@ -92,9 +92,7 @@ function initDefaultConfig(db: ReturnType<typeof getDb>): void {
     [CONFIG_KEYS.SKIP_WEEKEND, '0'],
   ];
 
-  const insert = db.prepare(
-    'INSERT OR IGNORE INTO config (key, value) VALUES (?, ?)'
-  );
+  const insert = db.prepare('INSERT OR IGNORE INTO config (key, value) VALUES (?, ?)');
   for (const [key, value] of defaults) {
     insert.run(key, value);
   }

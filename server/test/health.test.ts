@@ -14,7 +14,12 @@ describe('GET /api/health', () => {
 
   it('should return status ok with db connected', async () => {
     const res = await fetch(`${baseUrl}/api/health`);
-    const body = (await res.json()) as { status: string; db: string; tables: number; timestamp: string };
+    const body = (await res.json()) as {
+      status: string;
+      db: string;
+      tables: number;
+      timestamp: string;
+    };
     assert.strictEqual(body.status, 'ok');
     assert.strictEqual(body.db, 'connected');
     assert.strictEqual(body.tables, 6);

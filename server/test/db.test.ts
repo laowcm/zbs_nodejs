@@ -42,31 +42,31 @@ describe('database', () => {
 
   it('should enforce UNIQUE on bidding_info.url', () => {
     const db = getDb();
-    db.prepare(
-      'INSERT INTO channels (name, url, parse_rule) VALUES (?, ?, ?)'
-    ).run('test', 'http://example.com', 'citic');
-    db.prepare(
-      'INSERT INTO bidding_info (url, title, channel_id) VALUES (?, ?, ?)'
-    ).run('http://a.com/1', 'title1', 1);
+    db.prepare('INSERT INTO channels (name, url, parse_rule) VALUES (?, ?, ?)').run(
+      'test',
+      'http://example.com',
+      'citic'
+    );
+    db.prepare('INSERT INTO bidding_info (url, title, channel_id) VALUES (?, ?, ?)').run(
+      'http://a.com/1',
+      'title1',
+      1
+    );
     assert.throws(() => {
-      db.prepare(
-        'INSERT INTO bidding_info (url, title, channel_id) VALUES (?, ?, ?)'
-      ).run('http://a.com/1', 'title2', 1);
+      db.prepare('INSERT INTO bidding_info (url, title, channel_id) VALUES (?, ?, ?)').run(
+        'http://a.com/1',
+        'title2',
+        1
+      );
     });
   });
 
   it('should enforce UNIQUE on email_log (bidding_info_id, group_id)', () => {
     const db = getDb();
-    db.prepare(
-      'INSERT INTO email_groups (name, recipients) VALUES (?, ?)'
-    ).run('g1', 'a@x.com');
-    db.prepare(
-      'INSERT INTO email_log (bidding_info_id, group_id) VALUES (?, ?)'
-    ).run(1, 1);
+    db.prepare('INSERT INTO email_groups (name, recipients) VALUES (?, ?)').run('g1', 'a@x.com');
+    db.prepare('INSERT INTO email_log (bidding_info_id, group_id) VALUES (?, ?)').run(1, 1);
     assert.throws(() => {
-      db.prepare(
-        'INSERT INTO email_log (bidding_info_id, group_id) VALUES (?, ?)'
-      ).run(1, 1);
+      db.prepare('INSERT INTO email_log (bidding_info_id, group_id) VALUES (?, ?)').run(1, 1);
     });
   });
 
@@ -75,7 +75,9 @@ describe('database', () => {
     db.prepare(
       "INSERT INTO channels (name, url, parse_rule) VALUES ('t2', 'http://b.com', 'ceb')"
     ).run();
-    const row = db.prepare('SELECT enabled FROM channels WHERE name = ?').get('t2') as { enabled: number };
+    const row = db.prepare('SELECT enabled FROM channels WHERE name = ?').get('t2') as {
+      enabled: number;
+    };
     assert.strictEqual(row.enabled, 1);
   });
 });

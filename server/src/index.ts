@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import { config } from './config.js';
@@ -13,17 +14,10 @@ app.use(cors());
 app.use(express.json());
 app.use(routes);
 
-app.use(
-  (
-    err: Error,
-    _req: express.Request,
-    res: express.Response,
-    _next: express.NextFunction
-  ) => {
-    logger.error(`Unhandled error: ${err.message}`);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-);
+app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  logger.error(`Unhandled error: ${err.message}`);
+  res.status(500).json({ error: 'Internal server error' });
+});
 
 export const server = app.listen(config.port, () => {
   logger.info(`Server running on http://localhost:${config.port}`);

@@ -23,11 +23,11 @@ export const EMPTY_BIDDING_FIELDS: BiddingFields = {
 
 /** AI 返回的中文键 → 数据库英文字段名 */
 export const FIELD_CN_TO_EN: Record<string, keyof BiddingFields> = {
-  '项目名称': 'project_name',
-  '采购单位': 'buyer',
-  '预算': 'budget',
-  '截止时间': 'deadline',
-  '开标时间': 'bid_opening_time',
+  项目名称: 'project_name',
+  采购单位: 'buyer',
+  预算: 'budget',
+  截止时间: 'deadline',
+  开标时间: 'bid_opening_time',
   '联系人/联系方式': 'contact_info',
 };
 
@@ -70,12 +70,7 @@ export const PARSE_RULE_LABELS: Record<ParseRule, string> = {
   ceb: 'CEB 平台',
 };
 
-export const PARSE_RULE_LIST: ParseRule[] = [
-  'citic',
-  'ccgp',
-  'ccgp_search',
-  'ceb',
-];
+export const PARSE_RULE_LIST: ParseRule[] = ['citic', 'ccgp', 'ccgp_search', 'ceb'];
 
 /** 配置项 key 枚举，避免前后端硬编码 key 字符串不一致 */
 export const CONFIG_KEYS = {
