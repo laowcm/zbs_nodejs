@@ -156,6 +156,8 @@ import { crawlGlobal } from './crawler/engine.js';
 
 // 放在 server.listen 之后
 
+let globalCrawlRunning = false;
+
 // 每 60 秒检查一次是否匹配设定的执行时间
 cron.schedule('* * * * *', async () => {
   const db = getDb();
@@ -179,6 +181,12 @@ cron.schedule('* * * * *', async () => {
     }
   }
 
+  if (globalCrawlRunning) {
+    logger.info('Scheduled crawl skipped — previous crawl still running');
+    return;
+  }
+
+  globalCrawlRunning = true;
   logger.info('Scheduled global crawl triggered');
 
   const maxPages = parseInt(
@@ -193,9 +201,13 @@ cron.schedule('* * * * *', async () => {
     logger.info(`Scheduled crawl completed: ${results.length} channels`);
   } catch (err) {
     logger.error(`Scheduled crawl failed: ${err}`);
+  } finally {
+    globalCrawlRunning = false;
   }
 });
 ```
+
+**互斥锁设计说明：** `globalCrawlRunning` 标志位防止定时触发和上一次爬取并发执行。正常场景下时间匹配本身就是天然防重（如 `schedule_time = "08:00"` 只在 08:00 触发一次），互斥锁仅在两种边界情况生效：① 用户修改 `schedule_time` 落入当前爬虫执行窗口；② 一次全局爬取耗时 > 24 小时。此时跳过本次触发，等下一轮匹配。
 
 需要在 `index.ts` 顶部添加 import `getDb`：
 
