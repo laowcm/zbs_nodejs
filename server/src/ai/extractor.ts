@@ -79,7 +79,9 @@ function parseJsonResponse(raw: string): BiddingFields {
 }
 
 function buildBaseURL(url: string): string {
-  return url.trim().replace(/\/+$/, '').replace(/^http:/, 'https:');
+  let u = url.trim().replace(/\/+$/, '').replace(/^http:/, 'https:');
+  if (!u.endsWith('/v1')) u += '/v1';
+  return u;
 }
 
 function getClient(
