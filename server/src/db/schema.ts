@@ -74,7 +74,7 @@ export function initSchema(): void {
 
 function initDefaultConfig(db: ReturnType<typeof getDb>): void {
   const defaults: [string, string][] = [
-    [CONFIG_KEYS.AI_API_URL, 'https://api.openai.com/v1'],
+    [CONFIG_KEYS.AI_API_URL, 'https://api.deepseek.com/v1'],
     [CONFIG_KEYS.AI_API_KEY, ''],
     [CONFIG_KEYS.AI_MODEL, 'deepseek-chat'],
     [CONFIG_KEYS.AI_SYSTEM_PROMPT, DEFAULT_AI_PROMPT],
