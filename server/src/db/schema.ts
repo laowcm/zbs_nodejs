@@ -1,6 +1,6 @@
 import { getDb } from './connection.js';
 import { logger } from '../logger.js';
-import { DEFAULT_AI_PROMPT } from '../../../shared/fields.js';
+import { DEFAULT_AI_PROMPT, CONFIG_KEYS } from '../../../shared/fields.js';
 
 export function initSchema(): void {
   const db = getDb();
@@ -74,22 +74,22 @@ export function initSchema(): void {
 
 function initDefaultConfig(db: ReturnType<typeof getDb>): void {
   const defaults: [string, string][] = [
-    ['ai_api_url', 'https://api.openai.com/v1'],
-    ['ai_api_key', ''],
-    ['ai_model', 'gpt-4o-mini'],
-    ['ai_system_prompt', DEFAULT_AI_PROMPT],
-    ['smtp_host', ''],
-    ['smtp_port', '465'],
-    ['smtp_user', ''],
-    ['smtp_pass', ''],
-    ['smtp_ssl', '1'],
-    ['crawl_interval_min', '1'],
-    ['crawl_interval_max', '3'],
-    ['search_interval_sec', '5'],
-    ['max_pages', '10'],
-    ['expire_days', '60'],
-    ['schedule_time', '08:00'],
-    ['skip_weekend', '0'],
+    [CONFIG_KEYS.AI_API_URL, 'https://api.openai.com/v1'],
+    [CONFIG_KEYS.AI_API_KEY, ''],
+    [CONFIG_KEYS.AI_MODEL, 'gpt-4o-mini'],
+    [CONFIG_KEYS.AI_SYSTEM_PROMPT, DEFAULT_AI_PROMPT],
+    [CONFIG_KEYS.SMTP_HOST, ''],
+    [CONFIG_KEYS.SMTP_PORT, '465'],
+    [CONFIG_KEYS.SMTP_USER, ''],
+    [CONFIG_KEYS.SMTP_PASS, ''],
+    [CONFIG_KEYS.SMTP_SSL, '1'],
+    [CONFIG_KEYS.CRAWL_INTERVAL_MIN, '1'],
+    [CONFIG_KEYS.CRAWL_INTERVAL_MAX, '3'],
+    [CONFIG_KEYS.SEARCH_INTERVAL_SEC, '5'],
+    [CONFIG_KEYS.MAX_PAGES, '10'],
+    [CONFIG_KEYS.EXPIRE_DAYS, '60'],
+    [CONFIG_KEYS.SCHEDULE_TIME, '08:00'],
+    [CONFIG_KEYS.SKIP_WEEKEND, '0'],
   ];
 
   const insert = db.prepare(

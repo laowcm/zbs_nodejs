@@ -57,3 +57,42 @@ export const DEFAULT_AI_PROMPT = [
   '  "截止时间": "...", "开标时间": "...", "联系人/联系方式": "..." }',
   '取不到填null。只返回JSON，不要其他内容。',
 ].join('\n');
+
+/* ======== 公共枚举 ======== */
+
+/** 解析规则标识 */
+export type ParseRule = 'citic' | 'ccgp' | 'ccgp_search' | 'ceb';
+
+export const PARSE_RULE_LABELS: Record<ParseRule, string> = {
+  citic: 'CITIC 招标',
+  ccgp: 'CCGP 列表',
+  ccgp_search: 'CCGP 搜索',
+  ceb: 'CEB 平台',
+};
+
+export const PARSE_RULE_LIST: ParseRule[] = [
+  'citic',
+  'ccgp',
+  'ccgp_search',
+  'ceb',
+];
+
+/** 配置项 key 枚举，避免前后端硬编码 key 字符串不一致 */
+export const CONFIG_KEYS = {
+  AI_API_URL: 'ai_api_url',
+  AI_API_KEY: 'ai_api_key',
+  AI_MODEL: 'ai_model',
+  AI_SYSTEM_PROMPT: 'ai_system_prompt',
+  SMTP_HOST: 'smtp_host',
+  SMTP_PORT: 'smtp_port',
+  SMTP_USER: 'smtp_user',
+  SMTP_PASS: 'smtp_pass',
+  SMTP_SSL: 'smtp_ssl',
+  CRAWL_INTERVAL_MIN: 'crawl_interval_min',
+  CRAWL_INTERVAL_MAX: 'crawl_interval_max',
+  SEARCH_INTERVAL_SEC: 'search_interval_sec',
+  MAX_PAGES: 'max_pages',
+  EXPIRE_DAYS: 'expire_days',
+  SCHEDULE_TIME: 'schedule_time',
+  SKIP_WEEKEND: 'skip_weekend',
+} as const;
