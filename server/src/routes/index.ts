@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getDb } from '../db/connection.js';
-import { logger } from '../logger.js';
+import { logger, addSseClient, removeSseClient } from '../logger.js';
 import { crawlGlobal, crawlByGroup, crawlByChannel } from '../crawler/engine.js';
 
 const router = Router();
@@ -400,6 +400,26 @@ router.post('/api/bidding-info/cleanup', (_req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+// ===== SSE 日志流 =====
+
+router.get('/api/logs/stream', (req, res) => {
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+  });
+
+  const send = (line: string) => {
+    res.write(`data: ${line}\n\n`);
+  };
+
+  addSseClient(send);
+
+  req.on('close', () => {
+    removeSseClient(send);
+  });
 });
 
 export default router;
