@@ -71,7 +71,11 @@ async function save() {
 async function fetchModels() {
   const res = await api.listModels();
   models.value = res.models;
-  ElMessage.success(`获取到 ${models.value.length} 个模型`);
+  if (models.value.length === 0) {
+    ElMessage.warning('未获取到模型列表（该服务商可能不支持），请手动输入模型名');
+  } else {
+    ElMessage.success(`获取到 ${models.value.length} 个模型`);
+  }
 }
 async function test() {
   testing.value = true;

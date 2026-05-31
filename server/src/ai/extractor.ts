@@ -30,10 +30,7 @@ export async function extractFields(title: string, body: string): Promise<Biddin
   }
 
   try {
-    const client = new OpenAI({
-      baseURL: cfg[CONFIG_KEYS.AI_API_URL].replace(/^http:/, 'https:'),
-      apiKey: cfg[CONFIG_KEYS.AI_API_KEY],
-    });
+    const client = getClient(cfg[CONFIG_KEYS.AI_API_URL], cfg[CONFIG_KEYS.AI_API_KEY]);
 
     const response = await client.chat.completions.create({
       model: cfg[CONFIG_KEYS.AI_MODEL] || 'gpt-4o-mini',
@@ -81,6 +78,17 @@ function parseJsonResponse(raw: string): BiddingFields {
   }
 }
 
+function buildBaseURL(url: string): string {
+  return url.trim().replace(/\/+$/, '').replace(/^http:/, 'https:');
+}
+
+function getClient(
+  apiUrl: string,
+  apiKey: string,
+): OpenAI {
+  return new OpenAI({ baseURL: buildBaseURL(apiUrl), apiKey });
+}
+
 export async function listModels(): Promise<string[]> {
   const db = getDb();
   const urlCfg = db
@@ -92,15 +100,17 @@ export async function listModels(): Promise<string[]> {
 
   if (!urlCfg?.value || !keyCfg?.value) return [];
 
+  const client = getClient(urlCfg.value, keyCfg.value);
   try {
-    const client = new OpenAI({
-      baseURL: urlCfg.value.replace(/^http:/, 'https:'),
-      apiKey: keyCfg.value,
-    });
     const resp = await client.models.list();
     return resp.data.map((m) => m.id).sort();
-  } catch {
-    return [];
+  } catch (err: unknown) {
+    logger.warn(`获取模型列表失败: ${(err as Error).message}`);
+    const modelCfg = db
+      .prepare(`SELECT value FROM config WHERE key = ?`)
+      .get(CONFIG_KEYS.AI_MODEL) as { value: string } | undefined;
+    const current = modelCfg?.value?.trim();
+    return current ? [current] : [];
   }
 }
 
@@ -123,10 +133,7 @@ export async function testExtraction(
   const cfg: Record<string, string> = {};
   for (const c of configs) cfg[c.key] = c.value;
 
-  const client = new OpenAI({
-    baseURL: cfg[CONFIG_KEYS.AI_API_URL].replace(/^http:/, 'https:'),
-    apiKey: cfg[CONFIG_KEYS.AI_API_KEY],
-  });
+  const client = getClient(cfg[CONFIG_KEYS.AI_API_URL], cfg[CONFIG_KEYS.AI_API_KEY]);
 
   const response = await client.chat.completions.create({
     model: cfg[CONFIG_KEYS.AI_MODEL] || 'gpt-4o-mini',
