@@ -2,9 +2,12 @@ import { v4 as uuidv4 } from 'uuid';
 import { getDb } from '../db/connection.js';
 import { logger } from '../logger.js';
 import { createFetcher } from './fetcher.js';
-import { parseWords } from './filter.js';
+import { parseWords, matchesKeywords } from './filter.js';
 import { createDedupChecker } from './dedup.js';
-import { detectRule, type ListItem, type CrawlRule, type Fetcher } from './rules/types.js';
+import { detectRule, type ListItem } from './rules/types.js';
+import { extractFields } from '../ai/extractor.js';
+import { buildHtmlEmail, buildSubject } from '../mail/builder.js';
+import { sendEmail } from '../mail/sender.js';
 
 import './rules/citic.js';
 import './rules/ccgp.js';
@@ -125,8 +128,8 @@ async function executeCrawl(
         let stored = 0;
         const insert = db.prepare(`
           INSERT OR IGNORE INTO bidding_info
-            (url, title, publish_date, channel_id, batch_id, created_at)
-          VALUES (?, ?, ?, ?, ?, datetime('now'))
+            (url, title, publish_date, body, channel_id, batch_id, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
         `);
 
         for (const item of items) {
@@ -138,7 +141,40 @@ async function executeCrawl(
             continue;
           }
 
-          insert.run(item.url, item.title, item.date || null, ch.id, batchId);
+          let body: string | null = null;
+          try {
+            const detailHtml = await fetcher.fetch(item.url, { referer: ch.url });
+            if (detailHtml) {
+              body = rule.extractContent(detailHtml);
+            }
+          } catch {
+            // detail fetch failed, continue without body
+          }
+
+          insert.run(item.url, item.title, item.date || null, body, ch.id, batchId);
+
+          const rowId = (
+            db.prepare('SELECT last_insert_rowid()').get() as { 'last_insert_rowid()': number }
+          )['last_insert_rowid()'];
+
+          if (body) {
+            const fields = await extractFields(item.title, body);
+            db.prepare(`
+              UPDATE bidding_info SET
+                project_name = ?, buyer = ?, budget = ?, deadline = ?,
+                bid_opening_time = ?, contact_info = ?, ai_extracted = 1
+              WHERE id = ?
+            `).run(
+              fields.project_name,
+              fields.buyer,
+              fields.budget,
+              fields.deadline,
+              fields.bid_opening_time,
+              fields.contact_info,
+              rowId,
+            );
+          }
+
           stored++;
         }
 
@@ -152,6 +188,10 @@ async function executeCrawl(
           batchId,
         });
       }
+    }
+
+    if (!skipDispatch) {
+      await dispatchToGroups(db, batchId);
     }
   } finally {
     await fetcher.dispose();
@@ -178,4 +218,88 @@ function getChannelKeywords(
     }
   }
   return [...keywordSet];
+}
+
+async function dispatchToGroups(db: ReturnType<typeof getDb>, batchId: string): Promise<void> {
+  const items = db
+    .prepare('SELECT * FROM bidding_info WHERE batch_id = ?')
+    .all(batchId) as Record<string, unknown>[];
+
+  if (items.length === 0) return;
+
+  const groups = db
+    .prepare("SELECT * FROM email_groups WHERE enabled = 1")
+    .all() as Record<string, unknown>[];
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  for (const group of groups) {
+    const groupChannels = db
+      .prepare('SELECT * FROM group_channels WHERE group_id = ?')
+      .all(group.id) as Record<string, unknown>[];
+
+    const matched: Record<string, unknown>[] = [];
+    for (const gc of groupChannels) {
+      const includeWords = parseWords(String(gc.include_words || ''));
+      const excludeWords = parseWords(String(gc.exclude_words || ''));
+
+      if (includeWords.length === 0) continue;
+
+      for (const item of items) {
+        if (item.channel_id !== gc.channel_id) continue;
+        if (
+          !matchesKeywords(String(item.title || ''), includeWords, excludeWords)
+        )
+          continue;
+
+        const sent = db
+          .prepare('SELECT id FROM email_log WHERE bidding_info_id = ? AND group_id = ?')
+          .get(item.id, group.id);
+        if (sent) continue;
+
+        if (item.deadline) {
+          const deadlineDate = new Date(String(item.deadline));
+          if (!isNaN(deadlineDate.getTime()) && deadlineDate < new Date()) {
+            continue;
+          }
+        }
+
+        matched.push(item);
+      }
+    }
+
+    if (matched.length === 0) continue;
+
+    const recipients = String(group.recipients || '')
+      .split(/[;；]/)
+      .filter(Boolean);
+    if (recipients.length === 0) continue;
+
+    const emailItems = matched.map((item) => ({
+      title: String(item.title || ''),
+      url: String(item.url || ''),
+      fields: {
+        project_name: (item.project_name as string) || null,
+        buyer: (item.buyer as string) || null,
+        budget: (item.budget as string) || null,
+        deadline: (item.deadline as string) || null,
+        bid_opening_time: (item.bid_opening_time as string) || null,
+        contact_info: (item.contact_info as string) || null,
+      },
+    }));
+
+    const html = buildHtmlEmail(String(group.name || ''), emailItems, today);
+    const subject = buildSubject(String(group.name || ''), today);
+    const sent = await sendEmail(recipients, subject, html);
+
+    if (sent) {
+      const insertLog = db.prepare(
+        'INSERT OR IGNORE INTO email_log (bidding_info_id, group_id) VALUES (?, ?)',
+      );
+      for (const item of matched) {
+        insertLog.run(item.id, group.id);
+      }
+      logger.info(`Dispatched ${matched.length} items to group ${group.name}`);
+    }
+  }
 }

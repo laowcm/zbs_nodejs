@@ -176,4 +176,230 @@ router.delete('/api/channels/:id', (req, res, next) => {
   }
 });
 
+// ===== 邮件组路由 =====
+
+router.get('/api/email-groups', (_req, res, next) => {
+  try {
+    const db = getDb();
+    const rows = db.prepare('SELECT * FROM email_groups ORDER BY id').all();
+    res.json({ rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/api/email-groups', (req, res, next) => {
+  try {
+    const db = getDb();
+    const { name, recipients, enabled } = req.body;
+    const r = db
+      .prepare('INSERT INTO email_groups (name, recipients, enabled) VALUES (?, ?, ?)')
+      .run(name, recipients, enabled ?? 1);
+    res.json({ id: r.lastInsertRowid });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/api/email-groups/:id', (req, res, next) => {
+  try {
+    const db = getDb();
+    const { name, recipients, enabled } = req.body;
+    db.prepare(
+      `UPDATE email_groups SET name=?, recipients=?, enabled=?, updated_at=datetime('now') WHERE id=?`,
+    ).run(name, recipients, enabled ?? 1, parseInt(req.params.id));
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/api/email-groups/:id', (req, res, next) => {
+  try {
+    getDb()
+      .prepare('DELETE FROM email_groups WHERE id = ?')
+      .run(parseInt(req.params.id));
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ===== 邮件组-频道关联路由 =====
+
+router.get('/api/email-groups/:id/channels', (req, res, next) => {
+  try {
+    const db = getDb();
+    const rows = db
+      .prepare(
+        `SELECT gc.*, c.name as channel_name, c.url as channel_url, c.parse_rule
+         FROM group_channels gc
+         JOIN channels c ON c.id = gc.channel_id
+         WHERE gc.group_id = ?
+         ORDER BY c.id`,
+      )
+      .all(parseInt(req.params.id));
+    res.json({ rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/api/email-groups/:id/channels', (req, res, next) => {
+  try {
+    const db = getDb();
+    const { channel_id, include_words, exclude_words } = req.body;
+    const r = db
+      .prepare(
+        `INSERT OR REPLACE INTO group_channels (group_id, channel_id, include_words, exclude_words)
+         VALUES (?, ?, ?, ?)`,
+      )
+      .run(parseInt(req.params.id), channel_id, include_words || '', exclude_words || '');
+    res.json({ id: r.lastInsertRowid });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/api/email-groups/:gid/channels/:cid', (req, res, next) => {
+  try {
+    getDb()
+      .prepare('DELETE FROM group_channels WHERE group_id = ? AND channel_id = ?')
+      .run(parseInt(req.params.gid), parseInt(req.params.cid));
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ===== 系统配置路由 =====
+
+router.get('/api/config', (_req, res, next) => {
+  try {
+    const db = getDb();
+    const rows = db.prepare('SELECT key, value FROM config ORDER BY key').all();
+    res.json({ rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/api/config/:key', (req, res, next) => {
+  try {
+    const db = getDb();
+    db.prepare(
+      'INSERT INTO config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    ).run(req.params.key, String(req.body.value));
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ===== AI 配置路由 =====
+
+router.put('/api/config/ai', (req, res, next) => {
+  try {
+    const db = getDb();
+    const stmt = db.prepare(
+      'INSERT INTO config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    );
+    const fields = ['ai_api_url', 'ai_api_key', 'ai_model', 'ai_system_prompt'];
+    for (const f of fields) {
+      if (req.body[f] !== undefined) stmt.run(f, String(req.body[f]));
+    }
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/api/ai/models', async (_req, res, next) => {
+  try {
+    const { listModels } = await import('../ai/extractor.js');
+    const models = await listModels();
+    res.json({ models });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/api/ai/test', async (req, res, next) => {
+  try {
+    const { testExtraction } = await import('../ai/extractor.js');
+    const result = await testExtraction(
+      req.body.title || '测试',
+      req.body.body || '测试正文',
+    );
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ===== 邮件配置路由 =====
+
+router.put('/api/config/smtp', (req, res, next) => {
+  try {
+    const db = getDb();
+    const stmt = db.prepare(
+      'INSERT INTO config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    );
+    const fields = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_ssl'];
+    for (const f of fields) {
+      if (req.body[f] !== undefined) stmt.run(f, String(req.body[f]));
+    }
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/api/email/test', async (req, res, next) => {
+  try {
+    const { sendTestEmail } = await import('../mail/sender.js');
+    const { to, subject, body } = req.body;
+    const result = await sendTestEmail(
+      to ? to.split(/[;；]/).filter(Boolean) : [],
+      subject || '测试邮件',
+      body || '这是一封测试邮件',
+    );
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ===== 历史管理路由 =====
+
+router.delete('/api/bidding-info/:id', (req, res, next) => {
+  try {
+    getDb()
+      .prepare('DELETE FROM bidding_info WHERE id = ?')
+      .run(parseInt(req.params.id));
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/api/bidding-info/cleanup', (_req, res, next) => {
+  try {
+    const db = getDb();
+    const expireDays = parseInt(
+      (db.prepare("SELECT value FROM config WHERE key='expire_days'").get() as { value: string })
+        ?.value || '60',
+    );
+    const cutoff = new Date(Date.now() - expireDays * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    const r = db
+      .prepare('DELETE FROM bidding_info WHERE deadline IS NOT NULL AND deadline < ?')
+      .run(cutoff);
+    res.json({ deleted: r.changes });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export default router;
