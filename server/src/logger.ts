@@ -2,10 +2,9 @@ import winston from 'winston';
 import Transport from 'winston-transport';
 import DailyRotateFile from 'winston-daily-rotate-file';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { config } from './config.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const logDir = path.join(__dirname, '..', 'logs');
+const logDir = config.logDir;
 
 const MAX_LOG_LINES = 500;
 const logBuffer: string[] = [];

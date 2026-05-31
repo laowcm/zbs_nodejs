@@ -75,8 +75,8 @@ const rule: CrawlRule = {
 
   extractContent(raw: string): string {
     const $ = cheerio.load(raw);
-    $('script, style').remove();
 
+    // 先从 script 标签提取 JSON（在 remove 之前）
     const scripts = $('script').toArray();
     for (const script of scripts) {
       const text = $(script).html() || '';
@@ -93,6 +93,7 @@ const rule: CrawlRule = {
       }
     }
 
+    $('script, style').remove();
     return $('body').text().replace(/\s+/g, ' ').trim();
   },
 };

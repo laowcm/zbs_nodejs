@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getDb } from '../db/connection.js';
 import { logger, addSseClient, removeSseClient } from '../logger.js';
 import { crawlGlobal, crawlByGroup, crawlByChannel } from '../crawler/engine.js';
+import { getCrawlConfig, getConfigInt } from '../db/config-helper.js';
 
 const router = Router();
 
@@ -23,18 +24,8 @@ router.get('/api/health', (_req, res) => {
 /** 触发全局爬取 */
 router.post('/api/crawl/global', async (_req, res, next) => {
   try {
-    const db = getDb();
-    const maxPages = parseInt(
-      (db.prepare("SELECT value FROM config WHERE key='max_pages'").get() as any)?.value ||
-        '10',
-    );
-    const searchDelay = parseInt(
-      (db.prepare("SELECT value FROM config WHERE key='search_interval_sec'").get() as any)
-        ?.value || '5',
-    );
-
     logger.info('Global crawl triggered via API');
-    const results = await crawlGlobal({ maxPages, searchIntervalSec: searchDelay });
+    const results = await crawlGlobal(getCrawlConfig());
     res.json({ success: true, results });
   } catch (err) {
     next(err);
@@ -45,18 +36,8 @@ router.post('/api/crawl/global', async (_req, res, next) => {
 router.post('/api/crawl/group/:id', async (req, res, next) => {
   try {
     const groupId = parseInt(req.params.id);
-    const db = getDb();
-    const maxPages = parseInt(
-      (db.prepare("SELECT value FROM config WHERE key='max_pages'").get() as any)?.value ||
-        '10',
-    );
-    const searchDelay = parseInt(
-      (db.prepare("SELECT value FROM config WHERE key='search_interval_sec'").get() as any)
-        ?.value || '5',
-    );
-
     logger.info(`Group crawl triggered for group ${groupId}`);
-    const results = await crawlByGroup(groupId, { maxPages, searchIntervalSec: searchDelay });
+    const results = await crawlByGroup(groupId, getCrawlConfig());
     res.json({ success: true, results });
   } catch (err) {
     next(err);
@@ -67,18 +48,8 @@ router.post('/api/crawl/group/:id', async (req, res, next) => {
 router.post('/api/crawl/channel/:id', async (req, res, next) => {
   try {
     const channelId = parseInt(req.params.id);
-    const db = getDb();
-    const maxPages = parseInt(
-      (db.prepare("SELECT value FROM config WHERE key='max_pages'").get() as any)?.value ||
-        '10',
-    );
-    const searchDelay = parseInt(
-      (db.prepare("SELECT value FROM config WHERE key='search_interval_sec'").get() as any)
-        ?.value || '5',
-    );
-
     logger.info(`Channel crawl triggered for channel ${channelId}`);
-    const results = await crawlByChannel(channelId, { maxPages, searchIntervalSec: searchDelay });
+    const results = await crawlByChannel(channelId, getCrawlConfig());
     res.json({ success: true, results });
   } catch (err) {
     next(err);
@@ -277,8 +248,18 @@ router.delete('/api/email-groups/:gid/channels/:cid', (req, res, next) => {
 router.get('/api/config', (_req, res, next) => {
   try {
     const db = getDb();
-    const rows = db.prepare('SELECT key, value FROM config ORDER BY key').all();
-    res.json({ rows });
+    const rows = db.prepare('SELECT key, value FROM config ORDER BY key').all() as {
+      key: string;
+      value: string;
+    }[];
+    const sensitiveKeys = ['ai_api_key', 'smtp_pass'];
+    const masked = rows.map((r) => ({
+      ...r,
+      value: sensitiveKeys.includes(r.key) && r.value
+        ? '****' + r.value.slice(-4)
+        : r.value,
+    }));
+    res.json({ rows: masked });
   } catch (err) {
     next(err);
   }
@@ -386,10 +367,7 @@ router.delete('/api/bidding-info/:id', (req, res, next) => {
 router.post('/api/bidding-info/cleanup', (_req, res, next) => {
   try {
     const db = getDb();
-    const expireDays = parseInt(
-      (db.prepare("SELECT value FROM config WHERE key='expire_days'").get() as { value: string })
-        ?.value || '60',
-    );
+    const expireDays = getConfigInt('expire_days', 60);
     const cutoff = new Date(Date.now() - expireDays * 86400000)
       .toISOString()
       .slice(0, 10);

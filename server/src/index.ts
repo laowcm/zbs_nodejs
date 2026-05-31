@@ -2,10 +2,13 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import cron from 'node-cron';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { config } from './config.js';
+import { getConfigValue, getCrawlConfig } from './db/config-helper.js';
 import { logger } from './logger.js';
 import { initSchema } from './db/schema.js';
-import { closeDb, getDb } from './db/connection.js';
+import { closeDb } from './db/connection.js';
 import { crawlGlobal } from './crawler/engine.js';
 import routes from './routes/index.js';
 
@@ -15,6 +18,15 @@ export const app = express();
 app.use(cors());
 app.use(express.json());
 app.use(routes);
+
+if (process.env.NODE_ENV === 'production') {
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const distPath = path.join(__dirname, '../../client/dist');
+  app.use(express.static(distPath));
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(distPath, 'index.html'));
+  });
+}
 
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   logger.error(`Unhandled error: ${err.message}`);
@@ -30,13 +42,8 @@ export const server = app.listen(config.port, () => {
 let globalCrawlRunning = false;
 
 cron.schedule('* * * * *', async () => {
-  const db = getDb();
-  const scheduleTime =
-    (db.prepare("SELECT value FROM config WHERE key='schedule_time'").get() as { value: string })
-      ?.value || '08:00';
-  const skipWeekend =
-    (db.prepare("SELECT value FROM config WHERE key='skip_weekend'").get() as { value: string })
-      ?.value === '1';
+  const scheduleTime = getConfigValue('schedule_time', '08:00');
+  const skipWeekend = getConfigValue('skip_weekend', '0') === '1';
 
   const now = new Date();
   const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -59,18 +66,8 @@ cron.schedule('* * * * *', async () => {
   globalCrawlRunning = true;
   logger.info('Scheduled global crawl triggered');
 
-  const maxPages = parseInt(
-    (db.prepare("SELECT value FROM config WHERE key='max_pages'").get() as { value: string })
-      ?.value || '10',
-  );
-  const searchDelay = parseInt(
-    (db.prepare("SELECT value FROM config WHERE key='search_interval_sec'").get() as {
-      value: string;
-    })?.value || '5',
-  );
-
   try {
-    const results = await crawlGlobal({ maxPages, searchIntervalSec: searchDelay });
+    const results = await crawlGlobal(getCrawlConfig());
     logger.info(`Scheduled crawl completed: ${results.length} channels`);
   } catch (err) {
     logger.error(`Scheduled crawl failed: ${err}`);

@@ -4,7 +4,7 @@ import { logger } from '../logger.js';
 import { createFetcher } from './fetcher.js';
 import { parseWords, matchesKeywords } from './filter.js';
 import { createDedupChecker } from './dedup.js';
-import { detectRule, type ListItem } from './rules/types.js';
+import { detectRule, RULE_REGISTRY, type ListItem } from './rules/types.js';
 import { extractFields } from '../ai/extractor.js';
 import { buildHtmlEmail, buildSubject } from '../mail/builder.js';
 import { sendEmail } from '../mail/sender.js';
@@ -112,9 +112,12 @@ async function executeCrawl(
       logger.info(`Processing domain: ${domain} (${groupChannels.length} channels)`);
 
       for (const ch of groupChannels) {
-        const rule = detectRule(ch.url);
+        const rule =
+          RULE_REGISTRY[ch.parse_rule as keyof typeof RULE_REGISTRY] ?? detectRule(ch.url);
         if (!rule) {
-          logger.warn(`No rule for channel ${ch.id} (${ch.url})`);
+          logger.warn(
+            `No rule for channel ${ch.id} (${ch.name}, parse_rule=${ch.parse_rule}, url=${ch.url})`,
+          );
           continue;
         }
 

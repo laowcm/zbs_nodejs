@@ -16,7 +16,7 @@ const rule: CrawlRule = {
     options: CrawlOptions,
     fetcher: Fetcher,
   ): AsyncGenerator<ListItem> {
-    const searchDelay = getSearchDelay();
+    const searchDelaySec = options.searchIntervalSec;
     const seen = new Set<string>();
     const pageSize = 20;
 
@@ -26,7 +26,7 @@ const rule: CrawlRule = {
 
       for (let pageNo = 0; pageNo < options.maxPages; pageNo++) {
         if (ki > 0 || pageWithinKw > 0) {
-          const d = searchDelay() * 1000;
+          const d = searchDelaySec * (0.5 + Math.random()) * 1000;
           logger.info(`CCGP search delay ${(d / 1000).toFixed(1)}s`);
           await new Promise((r) => setTimeout(r, d));
         }
@@ -102,11 +102,6 @@ const rule: CrawlRule = {
     return ccgpRule.extractContent(raw);
   },
 };
-
-function getSearchDelay(): () => number {
-  const base = 5;
-  return () => base * (0.5 + Math.random());
-}
 
 registerRule(rule);
 export default rule;

@@ -155,3 +155,15 @@ Playwright 需要下载 Chromium 浏览器（约 300MB）。运行 `npx playwrig
 **数据库文件在哪里？**
 
 SQLite 数据库文件位于 `server/data/zbs.db`。可直接用 SQLite 客户端查看（如 `sqlite3 server/data/zbs.db`），注意 WAL 模式下有 `-wal` 和 `-shm` 伴生文件，属正常现象。
+
+**AI 提取失败怎么办？**
+
+AI 提取失败时会走降级发送：缺失的字段在邮件中留空显示，不会阻断整个流程。检查 AI 配置页保存的 API 地址和密钥是否正确，使用"测试提取"功能验证连通性。
+
+**如何备份数据？**
+
+关闭服务后，直接复制 `server/data/zbs.db*` 三件套（主文件 + WAL + SHM）即可。恢复时将备份文件放回原路径。
+
+**爬虫占用内存过高？**
+
+Playwright Chromium 是主要内存消耗（约 200MB）。只在 axios 请求失败时才会启动，大部分正常爬取不经过 Playwright。

@@ -2,6 +2,7 @@ import * as cheerio from 'cheerio';
 import type { CrawlRule, ListItem, CrawlOptions, Fetcher } from './types.js';
 import { registerRule } from './types.js';
 import { logger } from '../../logger.js';
+import { delay } from '../utils.js';
 
 const rule: CrawlRule = {
   name: 'ccgp',
@@ -87,11 +88,6 @@ function nextPageUrl(html: string, pageNum: number): string | null {
     if (pageNum * 20 >= total) return null;
   }
   return `index_${pageNum + 1}.htm`;
-}
-
-async function delay(min: number, max: number): Promise<void> {
-  const ms = Math.floor(Math.random() * (max - min) * 1000 + min * 1000);
-  return new Promise((r) => setTimeout(r, ms));
 }
 
 registerRule(rule);
