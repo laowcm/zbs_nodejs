@@ -48,12 +48,14 @@ const testTo = ref('');
 async function load() {
   const res = await api.getConfig();
   for (const r of res.rows) {
+    if (r.key === 'smtp_pass') continue;
     if (r.key in form.value) (form.value as Record<string, string>)[r.key] = r.value;
   }
 }
 async function save() {
   saving.value = true;
   try { await api.updateSmtpConfig(form.value); ElMessage.success('保存成功'); }
+  catch (e: any) { ElMessage.error(`保存失败: ${e.message || e}`); }
   finally { saving.value = false; }
 }
 async function sendTest() {

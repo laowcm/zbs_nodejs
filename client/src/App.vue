@@ -30,32 +30,26 @@
           <el-icon><Clock /></el-icon>
           <span>历史数据</span>
         </el-menu-item>
+        <el-menu-item index="/logs">
+          <el-icon><Monitor /></el-icon>
+          <span>实时日志</span>
+        </el-menu-item>
       </el-menu>
     </el-aside>
     <el-container>
       <el-main>
-        <router-view />
+        <router-view v-slot="{ Component }">
+          <keep-alive>
+            <component :is="Component" />
+          </keep-alive>
+        </router-view>
       </el-main>
-      <el-footer height="150px" style="padding:0;border-top:1px solid #dcdfe6">
-        <div
-          style="display:flex;justify-content:space-between;align-items:center;padding:4px 12px;background:#f5f7fa"
-        >
-          <span style="font-weight:bold">实时日志</span>
-          <el-button size="small" @click="clearLogs">清空</el-button>
-        </div>
-        <div
-          ref="logContainer"
-          style="height:120px;overflow-y:auto;padding:4px 12px;font-family:monospace;font-size:12px;background:#1e1e1e;color:#d4d4d4"
-        >
-          <div v-for="(line, i) in logLines" :key="i">{{ line }}</div>
-        </div>
-      </el-footer>
     </el-container>
   </el-container>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
+import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import {
   HomeFilled,
@@ -65,33 +59,9 @@ import {
   Message,
   Setting,
   Clock,
+  Monitor,
 } from '@element-plus/icons-vue';
 
 const route = useRoute();
 const activeMenu = computed(() => route.path);
-
-const logLines = ref<string[]>([]);
-const logContainer = ref<HTMLElement | null>(null);
-let eventSource: EventSource | null = null;
-
-onMounted(() => {
-  eventSource = new EventSource('/api/logs/stream');
-  eventSource.onmessage = (event) => {
-    logLines.value.push(event.data);
-    if (logLines.value.length > 500) logLines.value.shift();
-    nextTick(() => {
-      if (logContainer.value) {
-        logContainer.value.scrollTop = logContainer.value.scrollHeight;
-      }
-    });
-  };
-});
-
-onUnmounted(() => {
-  eventSource?.close();
-});
-
-function clearLogs() {
-  logLines.value = [];
-}
 </script>

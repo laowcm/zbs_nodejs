@@ -24,9 +24,10 @@
 
     <el-divider />
     <h3>实时测试</h3>
+    <p style="color:#909399;font-size:13px;margin-bottom:12px">输入招投标信息标题及正文，测试 AI 能否正确提取项目名称、采购人、预算金额等结构化字段。</p>
     <el-form label-width="80px" style="max-width:600px">
       <el-form-item label="标题">
-        <el-input v-model="testTitle" placeholder="输入测试标题" />
+        <el-input v-model="testTitle" placeholder="输入测试页面的标题" />
       </el-form-item>
       <el-form-item label="正文">
         <el-input v-model="testBody" type="textarea" :rows="4" placeholder="输入测试正文" />
@@ -66,6 +67,7 @@ async function load() {
 async function save() {
   saving.value = true;
   try { await api.updateAiConfig(form.value); ElMessage.success('保存成功'); }
+  catch (e: any) { ElMessage.error(`保存失败: ${e.message || e}`); }
   finally { saving.value = false; }
 }
 async function fetchModels() {

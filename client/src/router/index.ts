@@ -36,6 +36,11 @@ const routes = [
     name: 'History',
     component: () => import('../views/History.vue'),
   },
+  {
+    path: '/logs',
+    name: 'Logs',
+    component: () => import('../views/LogView.vue'),
+  },
 ];
 
 const router = createRouter({

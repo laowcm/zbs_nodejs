@@ -328,7 +328,10 @@ router.put('/api/config/smtp', (req, res, next) => {
     );
     const fields = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_ssl'];
     for (const f of fields) {
-      if (req.body[f] !== undefined) stmt.run(f, String(req.body[f]));
+      if (req.body[f] === undefined) continue;
+      const val = String(req.body[f]);
+      if (f === 'smtp_pass' && val.startsWith('****')) continue;
+      stmt.run(f, val);
     }
     res.json({ success: true });
   } catch (err) {

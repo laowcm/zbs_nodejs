@@ -6,6 +6,8 @@
 
 ### 1. 跨域名并行爬取（SPEC-01）
 
+**Status:** Deferred — 延后至 Crawlee 迁移完成后实施，避免迁移时重复改动。
+
 **现状**: engine.ts 中所有域名用 `for...of` 串行处理。
 **目标**: 利用已安装的 `p-limit` 实现不同域名并行爬取。
 
@@ -26,6 +28,8 @@ await Promise.all(
 ```
 
 ### 2. 测试隔离（TEST-02）
+
+**Status:** Deferred — 延后处理，待团队有并行测试需求时实施。
 
 **现状**: db.test.ts 和 dedup.test.ts 共享同一 DB 文件，并行运行互相干扰。
 **方案**: 使用 `better-sqlite3(':memory:')` 为每个测试文件创建独立内存数据库，通过环境变量切换。
@@ -61,7 +65,7 @@ export interface BiddingInfo {
 
 前端 API 层返回精确类型，组件类型安全。
 
-### 4. 游戏上下文 Playwright 实例池（P-01 优化）
+### 4. 浏览器上下文 Playwright 实例池（P-01 优化）
 
 **现状**: 每次 `executeCrawl()` 创建一个 Playwright browser，完成后关闭。
 **优化**: 懒加载方案——仅在 axios 首次失败时启动，启动后缓存实例复用于当前会话。
